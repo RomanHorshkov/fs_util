@@ -8,18 +8,13 @@
  */
 
 /*****************************************************************************************************************************************
- * PRIVATE DEFINES
+ * PRIVATE INCLUDES
  *****************************************************************************************************************************************
  */
 
 #ifndef _GNU_SOURCE
 #    define _GNU_SOURCE
 #endif
-
-/*****************************************************************************************************************************************
- * PRIVATE INCLUDES
- *****************************************************************************************************************************************
- */
 
 #include "fsutil.h"
 
@@ -30,7 +25,9 @@
 #include <stdio.h>  /* renameat, renameat2, RENAME_NOREPLACE */
 #include <string.h> /* memcpy, strcmp, strchr, strlen */
 #include <time.h>   /* nanosleep */
-#include <unistd.h> /* close, fsync, fdatasync, read, write, pread, pwrite, unlinkat, fchmod, fchmodat, fstat, geteuid, getegid, linkat, symlinkat, readlinkat */
+/* unistd.h: close, fsync, fdatasync, read, write, pread, pwrite, unlinkat, fchmod, fchmodat, fstat, geteuid, getegid, linkat,
+ * symlinkat, readlinkat */
+#include <unistd.h>
 
 /*****************************************************************************************************************************************
  * PRIVATE DEFINES
@@ -50,28 +47,28 @@
  */
 #ifdef FS_UTIL_TESTING
 #    include "fsutil_test_hooks.h"
-#    define FS_SYS_OPEN(path, flags)                        (fs_test_hooks.open((path), (flags)))
-#    define FS_SYS_OPENAT(dirfd, name, flags, mode)         (fs_test_hooks.openat((dirfd), (name), (flags), (mode)))
-#    define FS_SYS_MKDIRAT(dirfd, name, mode)               (fs_test_hooks.mkdirat((dirfd), (name), (mode)))
-#    define FS_SYS_FCHMOD(fd, mode)                         (fs_test_hooks.fchmod((fd), (mode)))
-#    define FS_SYS_FCHMODAT(dirfd, name, mode)              (fs_test_hooks.fchmodat((dirfd), (name), (mode)))
-#    define FS_SYS_FSTAT(fd, st)                            (fs_test_hooks.fstat((fd), (st)))
-#    define FS_SYS_FCNTL(fd, cmd, arg)                      (fs_test_hooks.fcntl((fd), (cmd), (arg)))
-#    define FS_SYS_FSYNC(fd)                                (fs_test_hooks.fsync((fd)))
-#    define FS_SYS_FDATASYNC(fd)                            (fs_test_hooks.fdatasync((fd)))
-#    define FS_SYS_READ(fd, buf, len)                       (fs_test_hooks.read((fd), (buf), (len)))
-#    define FS_SYS_WRITE(fd, buf, len)                      (fs_test_hooks.write((fd), (buf), (len)))
-#    define FS_SYS_PREAD(fd, buf, len, off)                 (fs_test_hooks.pread((fd), (buf), (len), (off)))
-#    define FS_SYS_PWRITE(fd, buf, len, off)                (fs_test_hooks.pwrite((fd), (buf), (len), (off)))
-#    define FS_SYS_RENAMEAT(ofd, oname, nfd, nname)         (fs_test_hooks.renameat((ofd), (oname), (nfd), (nname)))
-#    define FS_SYS_RENAMEAT2(ofd, oname, nfd, nname, flags) (fs_test_hooks.renameat2((ofd), (oname), (nfd), (nname), (flags)))
-#    define FS_SYS_UNLINKAT(dirfd, name, flags)             (fs_test_hooks.unlinkat((dirfd), (name), (flags)))
-#    define FS_SYS_SYMLINKAT(target, dirfd, name)           (fs_test_hooks.symlinkat((target), (dirfd), (name)))
-#    define FS_SYS_LINKAT(ofd, oname, nfd, nname, flags)    (fs_test_hooks.linkat((ofd), (oname), (nfd), (nname), (flags)))
-#    define FS_SYS_FSTATAT(dirfd, name, st, flags)          (fs_test_hooks.fstatat((dirfd), (name), (st), (flags)))
-#    define FS_SYS_READLINKAT(dirfd, name, buf, size)       (fs_test_hooks.readlinkat((dirfd), (name), (buf), (size)))
-#    define FS_SYS_FDOPENDIR(fd)                            (fs_test_hooks.fdopendir((fd)))
-#    define FS_SYS_READDIR(dir)                             (fs_test_hooks.readdir((dir)))
+#    define FS_SYS_OPEN(path, flags)                        (g_fs_test_hooks.open((path), (flags)))
+#    define FS_SYS_OPENAT(dirfd, name, flags, mode)         (g_fs_test_hooks.openat((dirfd), (name), (flags), (mode)))
+#    define FS_SYS_MKDIRAT(dirfd, name, mode)               (g_fs_test_hooks.mkdirat((dirfd), (name), (mode)))
+#    define FS_SYS_FCHMOD(fd, mode)                         (g_fs_test_hooks.fchmod((fd), (mode)))
+#    define FS_SYS_FCHMODAT(dirfd, name, mode)              (g_fs_test_hooks.fchmodat((dirfd), (name), (mode)))
+#    define FS_SYS_FSTAT(fd, st)                            (g_fs_test_hooks.fstat((fd), (st)))
+#    define FS_SYS_FCNTL(fd, cmd, arg)                      (g_fs_test_hooks.fcntl((fd), (cmd), (arg)))
+#    define FS_SYS_FSYNC(fd)                                (g_fs_test_hooks.fsync((fd)))
+#    define FS_SYS_FDATASYNC(fd)                            (g_fs_test_hooks.fdatasync((fd)))
+#    define FS_SYS_READ(fd, buf, len)                       (g_fs_test_hooks.read((fd), (buf), (len)))
+#    define FS_SYS_WRITE(fd, buf, len)                      (g_fs_test_hooks.write((fd), (buf), (len)))
+#    define FS_SYS_PREAD(fd, buf, len, off)                 (g_fs_test_hooks.pread((fd), (buf), (len), (off)))
+#    define FS_SYS_PWRITE(fd, buf, len, off)                (g_fs_test_hooks.pwrite((fd), (buf), (len), (off)))
+#    define FS_SYS_RENAMEAT(ofd, oname, nfd, nname)         (g_fs_test_hooks.renameat((ofd), (oname), (nfd), (nname)))
+#    define FS_SYS_RENAMEAT2(ofd, oname, nfd, nname, flags) (g_fs_test_hooks.renameat2((ofd), (oname), (nfd), (nname), (flags)))
+#    define FS_SYS_UNLINKAT(dirfd, name, flags)             (g_fs_test_hooks.unlinkat((dirfd), (name), (flags)))
+#    define FS_SYS_SYMLINKAT(target, dirfd, name)           (g_fs_test_hooks.symlinkat((target), (dirfd), (name)))
+#    define FS_SYS_LINKAT(ofd, oname, nfd, nname, flags)    (g_fs_test_hooks.linkat((ofd), (oname), (nfd), (nname), (flags)))
+#    define FS_SYS_FSTATAT(dirfd, name, st, flags)          (g_fs_test_hooks.fstatat((dirfd), (name), (st), (flags)))
+#    define FS_SYS_READLINKAT(dirfd, name, buf, size)       (g_fs_test_hooks.readlinkat((dirfd), (name), (buf), (size)))
+#    define FS_SYS_FDOPENDIR(fd)                            (g_fs_test_hooks.fdopendir((fd)))
+#    define FS_SYS_READDIR(dir)                             (g_fs_test_hooks.readdir((dir)))
 #else
 #    define FS_SYS_OPEN(path, flags)                        open((path), (flags))
 #    define FS_SYS_OPENAT(dirfd, name, flags, mode)         openat((dirfd), (name), (flags), (mode))
@@ -118,20 +115,20 @@
 
 enum _fs_verify_object_kind
 {
-    _FS_VERIFY_OBJECT_DIRECTORY = 0,
-    _FS_VERIFY_OBJECT_REGULAR_FILE
+    FS_VERIFY_OBJECT_DIRECTORY = 0,
+    FS_VERIFY_OBJECT_REGULAR_FILE
 };
 
 enum _fs_component_state
 {
-    _FS_COMPONENT_STATE_END = 0,
-    _FS_COMPONENT_STATE_VALUE
+    FS_COMPONENT_STATE_END = 0,
+    FS_COMPONENT_STATE_VALUE
 };
 
 enum _fs_walk_mode
 {
-    _FS_WALK_OPEN_EXISTING = 0,
-    _FS_WALK_CREATE_MISSING
+    FS_WALK_OPEN_EXISTING = 0,
+    FS_WALK_CREATE_MISSING
 };
 
 /*****************************************************************************************************************************************
@@ -173,7 +170,7 @@ static int _fs_default_renameat2(int ofd, const char* oname, int nfd, const char
     return renameat2(ofd, oname, nfd, nname, flags);
 }
 
-fs_test_hooks_t fs_test_hooks = {
+fs_test_hooks_t g_fs_test_hooks = {
     .open       = _fs_default_open,
     .openat     = _fs_default_openat,
     .mkdirat    = mkdirat,
@@ -200,28 +197,28 @@ fs_test_hooks_t fs_test_hooks = {
 
 void fs_test_hooks_reset(void)
 {
-    fs_test_hooks.open       = _fs_default_open;
-    fs_test_hooks.openat     = _fs_default_openat;
-    fs_test_hooks.mkdirat    = mkdirat;
-    fs_test_hooks.fchmod     = fchmod;
-    fs_test_hooks.fchmodat   = _fs_default_fchmodat;
-    fs_test_hooks.fstat      = fstat;
-    fs_test_hooks.fcntl      = _fs_default_fcntl;
-    fs_test_hooks.fsync      = fsync;
-    fs_test_hooks.fdatasync  = fdatasync;
-    fs_test_hooks.read       = read;
-    fs_test_hooks.write      = write;
-    fs_test_hooks.pread      = pread;
-    fs_test_hooks.pwrite     = pwrite;
-    fs_test_hooks.renameat   = renameat;
-    fs_test_hooks.renameat2  = _fs_default_renameat2;
-    fs_test_hooks.unlinkat   = unlinkat;
-    fs_test_hooks.symlinkat  = symlinkat;
-    fs_test_hooks.linkat     = linkat;
-    fs_test_hooks.fstatat    = fstatat;
-    fs_test_hooks.readlinkat = readlinkat;
-    fs_test_hooks.fdopendir  = fdopendir;
-    fs_test_hooks.readdir    = readdir;
+    g_fs_test_hooks.open       = _fs_default_open;
+    g_fs_test_hooks.openat     = _fs_default_openat;
+    g_fs_test_hooks.mkdirat    = mkdirat;
+    g_fs_test_hooks.fchmod     = fchmod;
+    g_fs_test_hooks.fchmodat   = _fs_default_fchmodat;
+    g_fs_test_hooks.fstat      = fstat;
+    g_fs_test_hooks.fcntl      = _fs_default_fcntl;
+    g_fs_test_hooks.fsync      = fsync;
+    g_fs_test_hooks.fdatasync  = fdatasync;
+    g_fs_test_hooks.read       = read;
+    g_fs_test_hooks.write      = write;
+    g_fs_test_hooks.pread      = pread;
+    g_fs_test_hooks.pwrite     = pwrite;
+    g_fs_test_hooks.renameat   = renameat;
+    g_fs_test_hooks.renameat2  = _fs_default_renameat2;
+    g_fs_test_hooks.unlinkat   = unlinkat;
+    g_fs_test_hooks.symlinkat  = symlinkat;
+    g_fs_test_hooks.linkat     = linkat;
+    g_fs_test_hooks.fstatat    = fstatat;
+    g_fs_test_hooks.readlinkat = readlinkat;
+    g_fs_test_hooks.fdopendir  = fdopendir;
+    g_fs_test_hooks.readdir    = readdir;
 }
 #endif
 
@@ -307,9 +304,9 @@ static int _fs_component_next(const char** cursor, char* out_component, size_t o
  *
  * @param start_fd Verified directory fd to start from (not consumed, not closed).
  * @param relative_path Relative path; '/' runs collapse, "." is skipped, ".." is refused.
- * @param mode _FS_WALK_OPEN_EXISTING opens each component with O_NOFOLLOW; _FS_WALK_CREATE_MISSING
+ * @param mode FS_WALK_OPEN_EXISTING opens each component with O_NOFOLLOW; FS_WALK_CREATE_MISSING
  *             creates missing components through fs_dir_create_at().
- * @param create_mode Mode for components created in _FS_WALK_CREATE_MISSING mode.
+ * @param create_mode Mode for components created in FS_WALK_CREATE_MISSING mode.
  * @param each_expect Expectation applied to every walked component (null = directory type only).
  * @param out_fd Receives the final component's fd, or -1 when no component was walked.
  * @param out_walked Receives the number of components actually walked.
@@ -512,7 +509,7 @@ int fs_dir_open_abs_nofollow(const char* abs_path, const fs_expect_t* expect, fs
 
     int    final_fd = -1;
     size_t walked   = 0U;
-    int    rc       = _fs_walk(root_fd, abs_path + 1, _FS_WALK_OPEN_EXISTING, 0, NULL, &final_fd, &walked);
+    int    rc       = _fs_walk(root_fd, abs_path + 1, FS_WALK_OPEN_EXISTING, 0, NULL, &final_fd, &walked);
     if(rc != 0)
     {
         close(root_fd);
@@ -556,7 +553,7 @@ int fs_dir_verify(const fs_dir_t* dir, const fs_expect_t* expect)
     if(FS_SYS_FSTAT(dir->fd, &st) != 0) return -errno;
 
     /* Verify directory type first, then optional mode/uid/gid expectations. */
-    return _fs_verify_stat(&st, _FS_VERIFY_OBJECT_DIRECTORY, expect);
+    return _fs_verify_stat(&st, FS_VERIFY_OBJECT_DIRECTORY, expect);
 }
 
 int fs_file_verify(int fd, const fs_expect_t* expect)
@@ -573,7 +570,7 @@ int fs_file_verify(int fd, const fs_expect_t* expect)
     if(FS_SYS_FSTAT(fd, &st) != 0) return -errno;
 
     /* Verify file type first, then optional mode/uid/gid expectations. */
-    return _fs_verify_stat(&st, _FS_VERIFY_OBJECT_REGULAR_FILE, expect);
+    return _fs_verify_stat(&st, FS_VERIFY_OBJECT_REGULAR_FILE, expect);
 }
 
 int fs_dir_open_at(const fs_dir_t* parent, const char* name, const fs_expect_t* expect, fs_dir_t* out_dir)
@@ -715,7 +712,7 @@ int fs_dir_walk_open(const fs_dir_t* start, const char* relative_path, const fs_
     /* Walk relative_path one component at a time from the starting capability. */
     int    final_fd = -1;
     size_t walked   = 0U;
-    rc              = _fs_walk(start->fd, relative_path, _FS_WALK_OPEN_EXISTING, 0, expect, &final_fd, &walked);
+    rc              = _fs_walk(start->fd, relative_path, FS_WALK_OPEN_EXISTING, 0, expect, &final_fd, &walked);
     if(rc != 0) return rc;
 
     if(walked == 0U)
@@ -746,7 +743,7 @@ int fs_dir_walk_create(const fs_dir_t* start, const char* relative_path, mode_t 
     /* Walk relative_path one component at a time, creating what is missing. */
     int    final_fd = -1;
     size_t walked   = 0U;
-    rc              = _fs_walk(start->fd, relative_path, _FS_WALK_CREATE_MISSING, create_mode, expect, &final_fd, &walked);
+    rc              = _fs_walk(start->fd, relative_path, FS_WALK_CREATE_MISSING, create_mode, expect, &final_fd, &walked);
     if(rc != 0) return rc;
 
     if(walked == 0U)
@@ -1241,7 +1238,7 @@ static int _fs_link_entry(int src_fd, int dst_fd, const char* name, unsigned dep
 static int _fs_verify_stat(const struct stat* st, enum _fs_verify_object_kind object_kind, const fs_expect_t* expect)
 {
     /* Verify the object type first; mode/uid/gid checks happen only afterwards. */
-    if(object_kind == _FS_VERIFY_OBJECT_DIRECTORY)
+    if(object_kind == FS_VERIFY_OBJECT_DIRECTORY)
     {
         if(!S_ISDIR(st->st_mode)) return -ENOTDIR;
     }
@@ -1282,7 +1279,7 @@ static int _fs_component_next(const char** cursor, char* out_component, size_t o
     if(*p == '\0')
     {
         *cursor    = p;
-        *out_state = _FS_COMPONENT_STATE_END;
+        *out_state = FS_COMPONENT_STATE_END;
         return 0;
     }
 
@@ -1303,7 +1300,7 @@ static int _fs_component_next(const char** cursor, char* out_component, size_t o
 
     /* Publish the new scan position and the "component present" state. */
     *cursor    = p;
-    *out_state = _FS_COMPONENT_STATE_VALUE;
+    *out_state = FS_COMPONENT_STATE_VALUE;
     return 0;
 }
 
@@ -1323,12 +1320,12 @@ static int _fs_walk(int start_fd, const char* relative_path, enum _fs_walk_mode 
     {
         /* Parse the next relative path component. */
         char                     component[NAME_MAX + 1];
-        enum _fs_component_state component_state = _FS_COMPONENT_STATE_END;
+        enum _fs_component_state component_state = FS_COMPONENT_STATE_END;
         rc                                       = _fs_component_next(&cursor, component, sizeof(component), &component_state);
         if(rc != 0) break;
 
         /* No more components means the walk is complete. */
-        if(component_state == _FS_COMPONENT_STATE_END) break;
+        if(component_state == FS_COMPONENT_STATE_END) break;
 
         /* Ignore "." components so callers may pass "./database/". */
         if(strcmp(component, ".") == 0) continue;
@@ -1341,7 +1338,7 @@ static int _fs_walk(int start_fd, const char* relative_path, enum _fs_walk_mode 
         }
 
         int next_fd = -1;
-        if(mode == _FS_WALK_OPEN_EXISTING)
+        if(mode == FS_WALK_OPEN_EXISTING)
         {
             /* Open exactly one child directory, rejecting a final symlink. */
             next_fd = _fs_openat_eintr(parent_fd, component, FS_DIR_OPEN_FLAGS, 0);

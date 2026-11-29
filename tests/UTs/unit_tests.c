@@ -1250,7 +1250,7 @@ static void test_fault_root_opens(void** state)
     fs_dir_t    d;
     fs_dir_init(&d);
 
-    fs_test_hooks.open = hook_open_fail;
+    g_fs_test_hooks.open = hook_open_fail;
     arm_failure(1, EACCES);
     assert_int_equal(fs_dir_open_cwd(&d), -EACCES);
     arm_failure(1, EIO);
@@ -1261,7 +1261,7 @@ static void test_fault_root_opens(void** state)
     fs_test_hooks_reset();
 
     /* Verification failing on an opened root closes the fd and reports the error. */
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(1, EIO);
     assert_int_equal(fs_dir_open_abs(env->root_path, NULL, &d), -EIO);
     /* nofollow: parent chain verifications pass, the final one fails. */
@@ -1274,7 +1274,7 @@ static void test_fault_verify(void** state)
 {
     test_env_t* env = *state;
 
-    fs_test_hooks.fcntl = hook_fcntl_fail;
+    g_fs_test_hooks.fcntl = hook_fcntl_fail;
     arm_failure(1, EBADF);
     assert_int_equal(fs_dir_verify(&env->root, NULL), -EBADF);
 
@@ -1284,7 +1284,7 @@ static void test_fault_verify(void** state)
     assert_int_equal(fs_file_verify(fd, NULL), -EBADF);
     fs_test_hooks_reset();
 
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(1, EIO);
     assert_int_equal(fs_dir_verify(&env->root, NULL), -EIO);
     arm_failure(1, EIO);
@@ -1300,29 +1300,29 @@ static void test_fault_dir_create_at(void** state)
     fs_dir_init(&d);
 
     /* mkdirat fails for a non-EEXIST reason. */
-    fs_test_hooks.mkdirat = hook_mkdirat_fail;
+    g_fs_test_hooks.mkdirat = hook_mkdirat_fail;
     arm_failure(1, ENOSPC);
     assert_int_equal(fs_dir_create_at(&env->root, "n", 0700, NULL, &d, &disp), -ENOSPC);
     assert_false(entry_exists(&env->root, "n"));
     fs_test_hooks_reset();
 
     /* The just-created directory cannot be opened: it is removed again. */
-    fs_test_hooks.openat = hook_openat_fail;
+    g_fs_test_hooks.openat = hook_openat_fail;
     arm_failure(1, EIO);
     assert_int_equal(fs_dir_create_at(&env->root, "n", 0700, NULL, &d, &disp), -EIO);
     assert_false(entry_exists(&env->root, "n"));
     fs_test_hooks_reset();
 
     /* fchmodat on the fresh directory fails: removed again, errno preserved past the cleanup. */
-    fs_test_hooks.fchmodat = hook_fchmodat_fail;
-    fs_test_hooks.unlinkat = hook_unlinkat_clobbers_errno;
+    g_fs_test_hooks.fchmodat = hook_fchmodat_fail;
+    g_fs_test_hooks.unlinkat = hook_unlinkat_clobbers_errno;
     arm_failure(1, EPERM);
     assert_int_equal(fs_dir_create_at(&env->root, "n", 0700, NULL, &d, &disp), -EPERM);
     assert_false(entry_exists(&env->root, "n"));
     fs_test_hooks_reset();
 
     /* Post-create verification fails (fstat #1 verifies the parent, #2 the new directory). */
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(2, EIO);
     assert_int_equal(fs_dir_create_at(&env->root, "n", 0700, NULL, &d, &disp), -EIO);
     assert_false(entry_exists(&env->root, "n"));
@@ -1330,7 +1330,7 @@ static void test_fault_dir_create_at(void** state)
 
     /* Same failure while OPENING an existing directory leaves it in place. */
     make_dir(&env->root, "e", 0700);
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(2, EIO);
     assert_int_equal(fs_dir_create_at(&env->root, "e", 0700, NULL, &d, &disp), -EIO);
     assert_true(entry_exists(&env->root, "e"));
@@ -1340,9 +1340,9 @@ static void test_fault_dir_create_at(void** state)
     /* An existing directory whose creator has not reached its fchmodat() yet (mkdirat's 0700 for 0750) is checked again
      * and taken once its mode lands: fstat #1 verifies the parent, #2 reads 0700, #3 the creator's 0750. */
     make_dir(&env->root, "s", 0700);
-    fs_expect_t settled = fs_expect_private(0750);
-    g_settle_mode       = 0750;
-    fs_test_hooks.fstat = hook_fstat_settles;
+    fs_expect_t settled   = fs_expect_private(0750);
+    g_settle_mode         = 0750;
+    g_fs_test_hooks.fstat = hook_fstat_settles;
     arm_failure(3, 0);
     assert_int_equal(fs_dir_create_at(&env->root, "s", 0750, &settled, &d, &disp), 0);
     assert_int_equal(disp, FS_CREATE_DISPOSITION_OPENED_EXISTING);
@@ -1361,7 +1361,7 @@ static void test_fault_walks(void** state)
     make_dir(&env->root, "a/b", 0700);
 
     /* Duplicating the start capability fails (self path). */
-    fs_test_hooks.fcntl = hook_fcntl_fail;
+    g_fs_test_hooks.fcntl = hook_fcntl_fail;
     arm_failure(1, EMFILE);
     g_fcntl_cmd_filter = F_DUPFD_CLOEXEC;
     assert_int_equal(fs_dir_walk_open(&env->root, ".", NULL, &d), -EMFILE);
@@ -1371,13 +1371,13 @@ static void test_fault_walks(void** state)
     fs_test_hooks_reset();
 
     /* Verification of the SECOND component fails: the first one's fd is released. */
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(3, EIO); /* #1 start, #2 "a", #3 "b" */
     assert_int_equal(fs_dir_walk_open(&env->root, "a/b", NULL, &d), -EIO);
     fs_test_hooks_reset();
 
     /* Creating the second component fails mid-walk. */
-    fs_test_hooks.mkdirat = hook_mkdirat_fail;
+    g_fs_test_hooks.mkdirat = hook_mkdirat_fail;
     arm_failure(2, ENOSPC); /* #1 "a" (EEXIST path? no: hook counts calls, "a" exists -> real EEXIST) */
     assert_int_equal(fs_dir_walk_create(&env->root, "a/new", 0700, NULL, &d), -ENOSPC);
     assert_false(entry_exists(&env->root, "a/new"));
@@ -1393,7 +1393,7 @@ static void test_fault_file_opens(void** state)
     make_file(&env->root, "f", 0600);
 
     /* F_GETFL fails after a successful open+verify: fd is closed, error reported. */
-    fs_test_hooks.fcntl = hook_fcntl_fail;
+    g_fs_test_hooks.fcntl = hook_fcntl_fail;
     arm_failure(1, EBADF);
     g_fcntl_cmd_filter = F_GETFL;
     assert_int_equal(fs_file_open_read_at(&env->root, "f", NULL, &fd), -EBADF);
@@ -1407,22 +1407,22 @@ static void test_fault_file_opens(void** state)
     fs_test_hooks_reset();
 
     /* F_GETFL reports no O_NONBLOCK: the clear step is skipped and the open succeeds. */
-    fs_test_hooks.fcntl = hook_fcntl_getfl_without_nonblock;
+    g_fs_test_hooks.fcntl = hook_fcntl_getfl_without_nonblock;
     assert_int_equal(fs_file_open_read_at(&env->root, "f", NULL, &fd), 0);
     assert_true(fd >= 0);
     (void)close(fd);
     fs_test_hooks_reset();
 
     /* Create: fchmod fails -> file removed, errno preserved past a cleanup that clobbers it. */
-    fs_test_hooks.fchmod   = hook_fchmod_fail;
-    fs_test_hooks.unlinkat = hook_unlinkat_clobbers_errno;
+    g_fs_test_hooks.fchmod   = hook_fchmod_fail;
+    g_fs_test_hooks.unlinkat = hook_unlinkat_clobbers_errno;
     arm_failure(1, EPERM);
     assert_int_equal(fs_file_create_write_new_at(&env->root, "n", 0600, NULL, &fd), -EPERM);
     assert_false(entry_exists(&env->root, "n"));
     fs_test_hooks_reset();
 
     /* Create: post-create verification fails (fstat #1 parent, #2 the new file). */
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(2, EIO);
     assert_int_equal(fs_file_create_write_new_at(&env->root, "n", 0600, NULL, &fd), -EIO);
     assert_false(entry_exists(&env->root, "n"));
@@ -1436,18 +1436,18 @@ static void test_fault_rename_unlink_fsync(void** state)
 
     make_file(&env->root, "a", 0600);
 
-    fs_test_hooks.renameat = hook_renameat_fail;
-    g_fail_errno           = EXDEV;
+    g_fs_test_hooks.renameat = hook_renameat_fail;
+    g_fail_errno             = EXDEV;
     assert_int_equal(fs_rename_at(&env->root, "a", &env->root, "b"), -EXDEV);
-    fs_test_hooks.renameat2 = hook_renameat2_fail;
-    g_fail_errno            = EINVAL; /* filesystem without RENAME_NOREPLACE support */
+    g_fs_test_hooks.renameat2 = hook_renameat2_fail;
+    g_fail_errno              = EINVAL; /* filesystem without RENAME_NOREPLACE support */
     assert_int_equal(fs_rename_noreplace_at(&env->root, "a", &env->root, "b"), -EINVAL);
     fs_test_hooks_reset();
     assert_true(entry_exists(&env->root, "a"));
 
     /* Directory fsync: EINVAL is "unsupported here" and counts as success, anything else fails. */
-    fs_test_hooks.fsync = hook_fsync_fail;
-    g_fail_errno        = EINVAL;
+    g_fs_test_hooks.fsync = hook_fsync_fail;
+    g_fail_errno          = EINVAL;
     assert_int_equal(fs_dir_fsync(&env->root), 0);
     g_fail_errno = EIO;
     assert_int_equal(fs_dir_fsync(&env->root), -EIO);
@@ -1457,17 +1457,17 @@ static void test_fault_rename_unlink_fsync(void** state)
     assert_true(fd >= 0);
     g_fail_errno = EIO;
     assert_int_equal(fs_file_fsync(fd), -EIO);
-    fs_test_hooks.fdatasync = hook_fsync_fail;
+    g_fs_test_hooks.fdatasync = hook_fsync_fail;
     assert_int_equal(fs_file_fdatasync(fd), -EIO);
     fs_test_hooks_reset();
 
     /* A signal during a barrier is retried, not reported. */
-    fs_test_hooks.fsync = hook_fsync_eintr_once;
+    g_fs_test_hooks.fsync = hook_fsync_eintr_once;
     arm_failure(1, EINTR);
     assert_int_equal(fs_file_fsync(fd), 0);
     arm_failure(1, EINTR);
     assert_int_equal(fs_dir_fsync(&env->root), 0);
-    fs_test_hooks.fdatasync = hook_fdatasync_eintr_once;
+    g_fs_test_hooks.fdatasync = hook_fdatasync_eintr_once;
     arm_failure(1, EINTR);
     assert_int_equal(fs_file_fdatasync(fd), 0);
     fs_test_hooks_reset();
@@ -1475,8 +1475,8 @@ static void test_fault_rename_unlink_fsync(void** state)
 
     /* rmdir failure propagates. */
     make_dir(&env->root, "d", 0700);
-    fs_test_hooks.unlinkat = hook_unlinkat_fail;
-    g_fail_errno           = EBUSY;
+    g_fs_test_hooks.unlinkat = hook_unlinkat_fail;
+    g_fail_errno             = EBUSY;
     assert_int_equal(fs_rmdir_at(&env->root, "d"), -EBUSY);
     fs_test_hooks_reset();
     assert_true(entry_exists(&env->root, "d"));
@@ -1492,11 +1492,11 @@ static void test_fault_eintr_opens(void** state)
     make_file(&env->root, "f", 0600);
 
     /* A signal during open()/openat() is retried; the caller sees success. */
-    fs_test_hooks.open = hook_open_fail;
+    g_fs_test_hooks.open = hook_open_fail;
     arm_failure(1, EINTR);
     assert_int_equal(fs_dir_open_cwd(&d), 0);
     fs_dir_close(&d);
-    fs_test_hooks.openat = hook_openat_fail;
+    g_fs_test_hooks.openat = hook_openat_fail;
     arm_failure(1, EINTR);
     assert_int_equal(fs_dir_open_at(&env->root, "sub", NULL, &d), 0);
     fs_dir_close(&d);
@@ -1516,10 +1516,10 @@ static void test_fault_file_io_all(void** state)
     assert_true(fd >= 0);
 
     /* Short transfers: one byte per call, with one EINTR in the middle, still complete. */
-    fs_test_hooks.write  = hook_write_one_byte;
-    fs_test_hooks.pwrite = hook_pwrite_one_byte;
-    fs_test_hooks.read   = hook_read_one_byte;
-    fs_test_hooks.pread  = hook_pread_one_byte;
+    g_fs_test_hooks.write  = hook_write_one_byte;
+    g_fs_test_hooks.pwrite = hook_pwrite_one_byte;
+    g_fs_test_hooks.read   = hook_read_one_byte;
+    g_fs_test_hooks.pread  = hook_pread_one_byte;
     arm_failure(3, EINTR);
     assert_int_equal(fs_file_write_all(fd, "0123456789", 10), 0);
     arm_failure(3, EINTR);
@@ -1544,8 +1544,8 @@ static void test_fault_file_io_all(void** state)
     assert_int_equal(fs_file_pread_all(fd, buf, 2, 0), -EIO);
 
     /* A descriptor that accepts nothing is an error, not an endless loop. */
-    fs_test_hooks.write  = hook_write_zero;
-    fs_test_hooks.pwrite = hook_pwrite_zero;
+    g_fs_test_hooks.write  = hook_write_zero;
+    g_fs_test_hooks.pwrite = hook_pwrite_zero;
     assert_int_equal(fs_file_write_all(fd, "x", 1), -EIO);
     assert_int_equal(fs_file_pwrite_all(fd, "x", 1, 0), -EIO);
     fs_test_hooks_reset();
@@ -1824,20 +1824,20 @@ static void test_fault_symlink_helpers(void** state)
     test_env_t* env = *state;
 
     /* fs_symlink_at: the kernel's refusal is reported as is. */
-    fs_test_hooks.symlinkat = hook_symlinkat_fail;
+    g_fs_test_hooks.symlinkat = hook_symlinkat_fail;
     arm_failure(1, EROFS);
     assert_int_equal(fs_symlink_at(&env->root, "t", "l"), -EROFS);
     fs_test_hooks_reset();
     assert_false(entry_exists(&env->root, "l"));
 
     /* fs_symlink_replace_at: clearing a stale temporary can fail for a reason other than absence. */
-    fs_test_hooks.unlinkat = hook_unlinkat_counted;
+    g_fs_test_hooks.unlinkat = hook_unlinkat_counted;
     arm_failure(1, EACCES);
     assert_int_equal(fs_symlink_replace_at(&env->root, "t", "cur"), -EACCES);
     fs_test_hooks_reset();
 
     /* The temporary link cannot be created. */
-    fs_test_hooks.symlinkat = hook_symlinkat_fail;
+    g_fs_test_hooks.symlinkat = hook_symlinkat_fail;
     arm_failure(1, ENOSPC);
     assert_int_equal(fs_symlink_replace_at(&env->root, "t", "cur"), -ENOSPC);
     fs_test_hooks_reset();
@@ -1846,16 +1846,16 @@ static void test_fault_symlink_helpers(void** state)
 
     /* The rename fails: the temporary is removed, the old link is untouched. */
     make_symlink(&env->root, "cur", "old");
-    fs_test_hooks.renameat = hook_renameat_fail;
-    g_fail_errno           = EIO;
+    g_fs_test_hooks.renameat = hook_renameat_fail;
+    g_fail_errno             = EIO;
     assert_int_equal(fs_symlink_replace_at(&env->root, "new", "cur"), -EIO);
     fs_test_hooks_reset();
     assert_link_target(&env->root, "cur", "old");
     assert_false(entry_exists(&env->root, "cur.tmp"));
 
     /* The directory barrier fails after the switch: reported, never masked. */
-    fs_test_hooks.fsync = hook_fsync_fail;
-    g_fail_errno        = EIO;
+    g_fs_test_hooks.fsync = hook_fsync_fail;
+    g_fail_errno          = EIO;
     assert_int_equal(fs_symlink_replace_at(&env->root, "new", "cur"), -EIO);
     fs_test_hooks_reset();
 }
@@ -1868,20 +1868,20 @@ static void test_fault_write_file_atomic(void** state)
     make_file(&env->root, "seq", 0600);
 
     /* Clearing a stale temporary fails for a reason other than absence. */
-    fs_test_hooks.unlinkat = hook_unlinkat_counted;
+    g_fs_test_hooks.unlinkat = hook_unlinkat_counted;
     arm_failure(1, EACCES);
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "2", 1, 0600), -EACCES);
     fs_test_hooks_reset();
 
     /* The temporary cannot be created. */
-    fs_test_hooks.openat = hook_openat_fail;
+    g_fs_test_hooks.openat = hook_openat_fail;
     arm_failure(1, ENOSPC);
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "2", 1, 0600), -ENOSPC);
     fs_test_hooks_reset();
     assert_false(entry_exists(&env->root, "seq.tmp"));
 
     /* The write fails: temporary removed, target untouched. */
-    fs_test_hooks.write = hook_write_one_byte;
+    g_fs_test_hooks.write = hook_write_one_byte;
     arm_failure(2, ENOSPC);
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "22", 2, 0600), -ENOSPC);
     fs_test_hooks_reset();
@@ -1889,30 +1889,30 @@ static void test_fault_write_file_atomic(void** state)
     assert_false(entry_exists(&env->root, "seq.tmp"));
 
     /* The file barrier fails. */
-    fs_test_hooks.fsync = hook_fsync_fail;
-    g_fail_errno        = EIO;
+    g_fs_test_hooks.fsync = hook_fsync_fail;
+    g_fail_errno          = EIO;
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "2", 1, 0600), -EIO);
     fs_test_hooks_reset();
     assert_file_content(&env->root, "seq", "x");
     assert_false(entry_exists(&env->root, "seq.tmp"));
 
     /* The rename fails after the file was synced and closed. */
-    fs_test_hooks.renameat = hook_renameat_fail;
-    g_fail_errno           = EIO;
+    g_fs_test_hooks.renameat = hook_renameat_fail;
+    g_fail_errno             = EIO;
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "2", 1, 0600), -EIO);
     fs_test_hooks_reset();
     assert_file_content(&env->root, "seq", "x");
     assert_false(entry_exists(&env->root, "seq.tmp"));
 
     /* The directory barrier fails after the rename: the new bytes are in place, the caller is told. */
-    fs_test_hooks.fsync = hook_fsync_eintr_once;
+    g_fs_test_hooks.fsync = hook_fsync_eintr_once;
     arm_failure(2, EIO);
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "2", 1, 0600), -EIO);
     fs_test_hooks_reset();
     assert_file_content(&env->root, "seq", "2");
 
     /* A signal during the file barrier is retried, not reported. */
-    fs_test_hooks.fsync = hook_fsync_eintr_once;
+    g_fs_test_hooks.fsync = hook_fsync_eintr_once;
     arm_failure(1, EINTR);
     assert_int_equal(fs_write_file_atomic_at(&env->root, "seq", "3", 1, 0600), 0);
     fs_test_hooks_reset();
@@ -1927,64 +1927,64 @@ static void test_fault_link_tree(void** state)
     make_source_tree(&env->root);
 
     /* Stat of the source directory fails. */
-    fs_test_hooks.fstat = hook_fstat_fail;
+    g_fs_test_hooks.fstat = hook_fstat_fail;
     arm_failure(3, EIO); /* two F_GETFD verifies stat nothing; the third fstat is the tree root */
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d1"), -EIO);
     fs_test_hooks_reset();
 
     /* The mirror directory is created but cannot be opened. */
-    fs_test_hooks.openat = hook_openat_fail;
+    g_fs_test_hooks.openat = hook_openat_fail;
     arm_failure(2, EACCES);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d2"), -EACCES);
     fs_test_hooks_reset();
 
     /* A child directory cannot be opened. */
-    fs_test_hooks.openat = hook_openat_fail;
+    g_fs_test_hooks.openat = hook_openat_fail;
     arm_failure(3, EACCES);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d3"), -EACCES);
     fs_test_hooks_reset();
 
     /* The final chmod of a completed mirror fails. */
-    fs_test_hooks.fchmod = hook_fchmod_fail;
+    g_fs_test_hooks.fchmod = hook_fchmod_fail;
     arm_failure(1, EPERM);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d4"), -EPERM);
     fs_test_hooks_reset();
 
     /* The scan duplicate cannot be made; the stream cannot be opened; the stream reports an error. */
-    fs_test_hooks.fcntl = hook_fcntl_fail;
+    g_fs_test_hooks.fcntl = hook_fcntl_fail;
     arm_failure(1, EMFILE);
     g_fcntl_cmd_filter = F_DUPFD_CLOEXEC;
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d5"), -EMFILE);
     fs_test_hooks_reset();
-    fs_test_hooks.fdopendir = hook_fdopendir_fail;
-    g_fail_errno            = ENOMEM;
+    g_fs_test_hooks.fdopendir = hook_fdopendir_fail;
+    g_fail_errno              = ENOMEM;
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d6"), -ENOMEM);
     fs_test_hooks_reset();
-    fs_test_hooks.readdir = hook_readdir_fail;
-    g_fail_errno          = EBADF;
+    g_fs_test_hooks.readdir = hook_readdir_fail;
+    g_fail_errno            = EBADF;
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d7"), -EBADF);
     fs_test_hooks_reset();
 
     /* An entry vanishes between the listing and its stat. */
-    fs_test_hooks.fstatat = hook_fstatat_fail;
+    g_fs_test_hooks.fstatat = hook_fstatat_fail;
     arm_failure(1, ENOENT);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d8"), -ENOENT);
     fs_test_hooks_reset();
 
     /* The hard link is refused: another filesystem is the case the caller must see. */
-    fs_test_hooks.linkat = hook_linkat_fail;
+    g_fs_test_hooks.linkat = hook_linkat_fail;
     arm_failure(1, EXDEV);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d9"), -EXDEV);
     fs_test_hooks_reset();
 
     /* The symlink cannot be read, is too long to trust, or cannot be recreated. */
-    fs_test_hooks.readlinkat = hook_readlinkat_fail;
+    g_fs_test_hooks.readlinkat = hook_readlinkat_fail;
     arm_failure(1, EIO);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d10"), -EIO);
-    fs_test_hooks.readlinkat = hook_readlinkat_full;
+    g_fs_test_hooks.readlinkat = hook_readlinkat_full;
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d11"), -ENAMETOOLONG);
     fs_test_hooks_reset();
-    fs_test_hooks.symlinkat = hook_symlinkat_fail;
+    g_fs_test_hooks.symlinkat = hook_symlinkat_fail;
     arm_failure(1, ENOSPC);
     assert_int_equal(fs_link_tree_at(&env->root, "src", &env->root, "d12"), -ENOSPC);
     fs_test_hooks_reset();

@@ -23,6 +23,79 @@
 #include <sys/types.h> /* for uid_t, gid_t */
 
 /*****************************************************************************************************************************************
+ * PUBLIC DEFINES
+ *****************************************************************************************************************************************
+ */
+
+#define FS_EXPECT_ANY_MODE     ((mode_t) - 1)
+#define FS_EXPECT_ANY_UID      ((uid_t) - 1)
+#define FS_EXPECT_ANY_GID      ((gid_t) - 1)
+#define FS_MODE_MASK           ((mode_t)07777)
+
+/** Deepest directory nesting fs_link_tree_at() mirrors before refusing with -ELOOP. */
+#define FS_LINK_TREE_MAX_DEPTH 64
+
+/*****************************************************************************************************************************************
+ * PUBLIC STRUCTURED TYPEDEFS
+ *****************************************************************************************************************************************
+ */
+
+/**
+ * @brief Directory capability.
+ *
+ * A directory capability is an owned directory file descriptor.
+ *
+ * Invariants expected by this API:
+ * - the fd refers to a directory
+ * - the fd has FD_CLOEXEC set
+ * - the structure owns the fd when fd >= 0
+ * - the structure is in the closed state when fd == -1
+ *
+ * Initialize with fs_dir_init() before first use.
+ * Release ownership with fs_dir_close() when done.
+ */
+typedef struct fs_dir
+{
+    int fd;
+} fs_dir_t;
+
+/*****************************************************************************************************************************************
+ * PUBLIC ENUMERATED TYPEDEFS
+ *****************************************************************************************************************************************
+ */
+
+/**
+ * @brief Result disposition for create-or-open style helpers.
+ *
+ * This is used instead of a boolean so call sites remain explicit.
+ */
+enum fs_create_disposition
+{
+    FS_CREATE_DISPOSITION_OPENED_EXISTING = 0,
+    FS_CREATE_DISPOSITION_CREATED_NEW
+};
+
+/**
+ * @brief Expected metadata for a filesystem object.
+ *
+ * Any field may be ignored:
+ * - mode == FS_EXPECT_ANY_MODE => do not check permission bits
+ * - uid == (uid_t)-1    => do not check owner uid
+ * - gid == (gid_t)-1    => do not check owner gid
+ *
+ * When a field is not ignored, the check is exact.
+ *
+ * For `mode`, only bits in FS_MODE_MASK are meaningful.
+ * Object type bits are not accepted.
+ */
+typedef struct fs_expect
+{
+    mode_t mode;
+    uid_t  uid;
+    gid_t  gid;
+} fs_expect_t;
+
+/*****************************************************************************************************************************************
  * PUBLIC FUNCTIONS PROTOTYPES
  *****************************************************************************************************************************************
  */
@@ -187,79 +260,6 @@
  * fs_dir_close(&cwd);
  * @endcode
  */
-
-/*****************************************************************************************************************************************
- * PUBLIC STRUCTURED TYPEDEFS
- *****************************************************************************************************************************************
- */
-
-/**
- * @brief Directory capability.
- *
- * A directory capability is an owned directory file descriptor.
- *
- * Invariants expected by this API:
- * - the fd refers to a directory
- * - the fd has FD_CLOEXEC set
- * - the structure owns the fd when fd >= 0
- * - the structure is in the closed state when fd == -1
- *
- * Initialize with fs_dir_init() before first use.
- * Release ownership with fs_dir_close() when done.
- */
-typedef struct fs_dir
-{
-    int fd;
-} fs_dir_t;
-
-/*****************************************************************************************************************************************
- * PUBLIC ENUMERATED TYPEDEFS
- *****************************************************************************************************************************************
- */
-
-/**
- * @brief Result disposition for create-or-open style helpers.
- *
- * This is used instead of a boolean so call sites remain explicit.
- */
-enum fs_create_disposition
-{
-    FS_CREATE_DISPOSITION_OPENED_EXISTING = 0,
-    FS_CREATE_DISPOSITION_CREATED_NEW
-};
-
-/**
- * @brief Expected metadata for a filesystem object.
- *
- * Any field may be ignored:
- * - mode == FS_EXPECT_ANY_MODE => do not check permission bits
- * - uid == (uid_t)-1    => do not check owner uid
- * - gid == (gid_t)-1    => do not check owner gid
- *
- * When a field is not ignored, the check is exact.
- *
- * For `mode`, only bits in FS_MODE_MASK are meaningful.
- * Object type bits are not accepted.
- */
-typedef struct fs_expect
-{
-    mode_t mode;
-    uid_t  uid;
-    gid_t  gid;
-} fs_expect_t;
-
-/*****************************************************************************************************************************************
- * PUBLIC DEFINES
- *****************************************************************************************************************************************
- */
-
-#define FS_EXPECT_ANY_MODE     ((mode_t) - 1)
-#define FS_EXPECT_ANY_UID      ((uid_t) - 1)
-#define FS_EXPECT_ANY_GID      ((gid_t) - 1)
-#define FS_MODE_MASK           ((mode_t)07777)
-
-/** Deepest directory nesting fs_link_tree_at() mirrors before refusing with -ELOOP. */
-#define FS_LINK_TREE_MAX_DEPTH 64
 
 /**
  * @brief Build an expectation object explicitly.

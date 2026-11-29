@@ -21,7 +21,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
-typedef struct fs_test_hooks
+typedef struct g_fs_test_hooks
 {
     int (*open)(const char* path, int flags);
     int (*openat)(int dirfd, const char* name, int flags, mode_t mode);
@@ -48,7 +48,7 @@ typedef struct fs_test_hooks
 } fs_test_hooks_t;
 
 /** The live table consulted by every FS_SYS_* call in a test build. */
-extern fs_test_hooks_t fs_test_hooks;
+extern fs_test_hooks_t g_fs_test_hooks;
 
 /** Restore every entry to the real libc function. Call from every test teardown. */
 void fs_test_hooks_reset(void);
