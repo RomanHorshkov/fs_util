@@ -139,4 +139,4 @@ ABI: `abi/layout.txt` is the committed public ABI of `app/fsutil.h` (layouts, en
 
 Legacy names: the pipeline's legacy-names stage (the pinned kyr-build 3.2.0's `check_legacy_names.sh` and patterns) refuses a pre-kyr name in the tracked text; `legacy_names.allow` fences history only.
 
-History: 1.3.0 installs the header under include/ only and runs the legacy-names check.
+History: 1.3.0 installs the header under include/ only and runs the legacy-names check. 1.3.1 takes the base CODE (CODE-1, checked by kyr-build 3.2.0's `kyr_code_style.sh` in the pipeline's stage `code-style`, mode gate): the sections in their order, the private enumeration constants without a reserved leading underscore, the test builds' hook table named `g_fs_test_hooks`; the release object is byte-identical, the API and ABI unchanged.
