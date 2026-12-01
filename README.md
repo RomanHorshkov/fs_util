@@ -93,9 +93,9 @@ The package includes `postinst` and `postrm` hooks that run `ldconfig`.
 
 Four workflows, the same connected graph every sibling library uses:
 
-- `.github/workflows/quality.yml` - `build` → `compiler-portability` (gcc + clang, `-Werror`), `unit-tests-coverage` (release UTs + 100% gate), `integration` (all profiles) → `sanitizers` → `package-smoke` (build the `.deb`, install it, compile and run a program against ONLY the installed package). Runs on every branch push, every tag push, and every pull request; also invocable via `workflow_call`.
-- `.github/workflows/security.yml` - CodeQL and GCC's `-fanalyzer` on master/`safety_upgrades` pushes, tags, pull requests, and weekly.
-- `.github/workflows/release.yml` - on a `v*.*.*` tag: the full Quality gate, then the release bundle (tarball with header + libraries, the `.deb`, `.buildinfo`, `SHA256SUMS`) built twice on two runners, published as a GitHub Release only when every hash agrees. The tag must equal `VERSION`.
+- `.github/workflows/quality.yml` - `build` → `compiler-portability` (gcc + clang, `-Werror`), `unit-tests-coverage` (release UTs + 100% gate), `integration` (all profiles) → `sanitizers` → `package-smoke` (build the `.deb`, install it, compile and run a program against ONLY the installed package). Runs on pushes to master, on pull requests and by hand; also invocable via `workflow_call` (the Release gate).
+- `.github/workflows/security.yml` - CodeQL and GCC's `-fanalyzer` on release tags, weekly (Monday 06:00 UTC) and by hand.
+- `.github/workflows/release.yml` - on a `v*.*.*` tag: the full Quality gate, then cicd's `c-release.yml@v2.3.3` verifies the release the train published before it tagged (the tag equals `VERSION`; every asset but `SHA256SUMS` and the `.buildinfo` files is in `SHA256SUMS` at its hash); it waits up to about 30 minutes for the publication, fails when it is missing, and builds and publishes nothing. The train: two builds of the commit to one hash in kyr-build's noble build root, a draft release with both debs, one `.buildinfo` per deb and `SHA256SUMS`, the SSH-signed tag, then the draft published. Run by hand, it builds twice on two runners and compares every hash, publishing nothing.
 - `.github/workflows/coverage-badge.yml` - after a successful Quality run on master, refreshes `.github/badges/coverage.svg` from the unit-test coverage summary.
 
 ## API notes
